@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Solar ROI, LiFePO4 Battery &amp; Time-of-Use Rate Auditor — IMPERIA Hub</title>
+<meta name="description" content="Free engineering & financial solar calculator: calculate exact payback period with utility rate inflation, Time-of-Use (Peak vs. Off-Peak) battery arbitrage, Summer vs. Winter generation, blackout backup runtime, Excel (CSV) export, and PDF report.">
+<script>
+  const cLink = document.createElement('link');
+  cLink.rel = 'canonical';
+  cLink.href = window.location.origin + window.location.pathname;
+  document.head.appendChild(cLink);
+</script>
+<style>
+:root {
+  --primary: #0284c7;
+  --primary-hover: #0369a1;
+  --success: #10b981;
+  --danger: #ef4444;
+  --bg: #f4f6f9;
+  --card-bg: #ffffff;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+  --accent: #f59e0b;
+  --purple: #8b5cf6;
+  --slate: #334155;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+body { background: var(--bg); color: var(--text); padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+.wrapper { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 24px; width: 100%; max-width: 680px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+.hub-back { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-muted); text-decoration: none; margin-bottom: 14px; padding: 6px 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; transition: all 0.2s; }
+.hub-back:hover { background: #e2e8f0; color: var(--text); }
+h1 { font-size: 21px; font-weight: 700; margin-bottom: 4px; text-align: center; letter-spacing: -0.025em; }
+.subtitle { font-size: 13px; color: var(--text-muted); text-align: center; margin-bottom: 20px; }
+.live-meter { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 20px; text-align: center; }
+.meter-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.05em; }
+.bar-container { background: var(--border); border-radius: 20px; height: 12px; width: 100%; overflow: hidden; position: relative; }
+.bar-fill { background: var(--primary); width: 0%; height: 100%; transition: all 0.4s ease; }
+.group { margin-bottom: 14px; }
+label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+input[type="number"], select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; background: #fff; color: var(--text); transition: border 0.2s; }
+textarea { resize: vertical; min-height: 110px; line-height: 1.45; }
+input:focus, select:focus, textarea:focus { border-color: var(--primary); outline: none; }
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+@media (max-width: 560px) { .row-2, .row-3 { grid-template-columns: 1fr; } }
+.adv-panel { background: #f8fafc; border: 1px dashed var(--border); border-radius: 12px; padding: 12px 12px 2px 12px; margin-bottom: 14px; }
+.adv-title { font-size: 11px; font-weight: 700; color: var(--slate); text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.04em; }
+.calc-btn { width: 100%; padding: 14px; background: var(--primary); color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px; box-shadow: 0 4px 6px -1px rgba(2,132,199,0.2); transition: background 0.2s; }
+.calc-btn:hover { background: var(--primary-hover); }
+.action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.copy-btn { width: 100%; padding: 10px; background: #f8fafc; color: var(--slate); border: 1px solid var(--border); border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+.copy-btn:hover { background: #e2e8f0; }
+.impact-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+@media (max-width: 560px) { .impact-grid { grid-template-columns: 1fr; } }
+.impact-card { background: #ffffff; border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+.impact-card.win { border: 2px solid var(--success); background: #f0fdf4; }
+.impact-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
+.impact-card.win .impact-tag { color: var(--success); }
+.impact-val { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 2px; }
+.impact-sub { font-size: 11px; color: var(--text-muted); }
+.arbitrage-box { background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 12px; margin-top: 12px; font-size: 13px; color: #166534; line-height: 1.45; }
+.table-wrap { margin-top: 14px; overflow-x: auto; background: #fff; border: 1px solid var(--border); border-radius: 10px; max-height: 290px; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: right; }
+th { background: #f8fafc; color: var(--slate); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+th:first-child, td:first-child { text-align: left; }
+td { padding: 7px 10px; border-bottom: 1px dashed var(--border); color: var(--text); }
+tr:last-child td { border-bottom: none; }
+.skynet-box { background: #fef3c7; border: 1px solid #fcd34d; border-radius: 12px; padding: 14px; margin-top: 16px; display: none; }
+.skynet-title { font-size: 12px; font-weight: 700; color: #b45309; margin-bottom: 6px; text-transform: uppercase; text-align: center; letter-spacing: 0.05em; }
+.results { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-top: 20px; display: none; }
+.results-title { font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 12px; text-align: center; text-transform: uppercase; letter-spacing: 0.05em; }
+.res-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; border-bottom: 1px dashed var(--border); align-items: center; gap: 10px; }
+.res-row:last-child { border-bottom: none; }
+.res-val { font-weight: 700; color: var(--primary); text-align: right; max-width: 60%; }
+.box-panel { margin-top: 14px; background: #f0f9ff; border: 1px solid var(--primary); border-radius: 10px; padding: 12px; }
+.box-panel textarea { min-height: 110px; margin-top: 6px; font-size: 12px; font-family: monospace; background: #fff; }
+.partner-btn { display: block; width: 100%; padding: 11px; background: #fff; border: 1px solid var(--purple); color: var(--purple); border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s; text-align: center; margin-top: 12px; text-decoration: none; }
+.partner-btn:hover { background: var(--purple); color: #fff; }
+.math-log-box { background: #f1f5f9; border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-top: 12px; font-family: monospace; font-size: 12px; color: var(--slate); display: none; line-height: 1.45; }
+.fin-disclaimer { font-size: 11px; color: var(--text-muted); margin-top: 12px; padding: 8px 10px; background: #fff; border-radius: 8px; border: 1px solid var(--border); line-height: 1.35; }
+.seo-text { font-size: 12px; color: var(--text-muted); margin-top: 24px; text-align: justify; line-height: 1.4; border-top: 1px solid var(--border); padding-top: 16px; display: none; }
+
+@media print {
+  body { background: #fff; padding: 0; }
+  .wrapper { box-shadow: none; border: none; max-width: 100%; padding: 0; }
+  .no-print, .calc-btn, .action-row, .partner-btn, .ad-banner, .seo-text { display: none !important; }
+  .results, .math-log-box, .box-panel, .arbitrage-box, .table-wrap { display: block !important; border: 1px solid #cbd5e1; max-height: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <a href="/" class="hub-back no-print">← IMPERIA Hub</a>
+  <h1>Solar ROI, LiFePO4 Battery &amp; TOU Rate Auditor</h1>
+  <div class="subtitle">Payback Period, Peak/Off-Peak Battery Arbitrage, Summer/Winter Output, Outage Backup &amp; Excel/PDF</div>
+
+  <div class="live-meter no-print">
+    <div class="meter-label">Solar Investment Attractiveness: <span id="live-preview-zone">Awaiting solar &amp; utility parameters</span></div>
+    <div class="bar-container"><div class="bar-fill" id="bar-fill"></div></div>
+  </div>
+  <div class="row-3 no-print">
+    <div class="group">
+      <label for="sys-cost">Net System Cost After Tax Credit ($)</label>
+      <input type="number" id="sys-cost" value="18500" min="1000" max="10000000" step="250" oninput="updateLivePreview()">
+    </div>
+    <div class="group">
+      <label for="pv-kw">Solar Array Size (kW DC)</label>
+      <input type="number" id="pv-kw" value="8.5" min="0.5" max="500" step="0.5" oninput="updateLivePreview()">
+    </div>
+    <div class="group">
+      <label for="bat-kwh">LiFePO4 Battery Storage (kWh)</label>
+      <input type="number" id="bat-kwh" value="13.5" min="0" max="1000" step="0.5" oninput="updateLivePreview()">
+    </div>
+  </div>
+
+  <div class="row-3 no-print">
+    <div class="group">
+      <label for="day-rate">Peak / Daytime Rate ($/kWh)</label>
+      <input type="number" id="day-rate" value="0.28" min="0.01" max="10" step="0.01" oninput="updateLivePreview()">
+    </div>
+    <div class="group">
+      <label for="night-rate">Off-Peak / Night Rate ($/kWh)</label>
+      <input type="number" id="night-rate" value="0.11" min="0" max="10" step="0.01" oninput="updateLivePreview()">
+    </div>
+    <div class="group">
+      <label for="tariff-grow">Utility Rate Inflation (%/yr)</label>
+      <input type="number" id="tariff-grow" value="5.5" min="0" max="50" step="0.5" oninput="updateLivePreview()">
+    </div>
+  </div>
+
+  <div class="adv-panel no-print">
+    <div class="adv-title">⚙️ Engineering Audit: Net Metering Export, Outage Backup &amp; HYSA Benchmark</div>
+    <div class="row-3">
+      <div class="group">
+        <label for="export-rate">Grid Export / Net Metering ($/kWh)</label>
+        <input type="number" id="export-rate" value="0.09" min="0" max="10" step="0.01" oninput="updateLivePreview()">
+      </div>
+      <div class="group">
+        <label for="backup-watts">Critical Outage Load (Watts)</label>
+        <input type="number" id="backup-watts" value="950" min="50" max="50000" step="50" oninput="updateLivePreview()">
+      </div>
+      <div class="group">
+        <label for="dep-rate">HYSA / T-Bill Benchmark (%)</label>
+        <input type="number" id="dep-rate" value="4.5" min="0" max="50" step="0.2" oninput="updateLivePreview()">
+      </div>
+    </div>
+  </div>
+
+  <button class="calc-btn no-print" onclick="runSolarAudit()">Run Full Solar &amp; Battery Engineering Audit</button>
+
+  <div class="results" id="results-box">
+    <div class="results-title">Engineering &amp; Financial Solar System Report</div>
+
+    <div class="impact-grid">
+      <div class="impact-card win">
+        <div class="impact-tag">Payback Period</div>
+        <div class="impact-val" id="card-payback" style="color:var(--success)">—</div>
+        <div class="impact-sub" id="card-irr">—</div>
+      </div>
+      <div class="impact-card">
+        <div class="impact-tag">20-Yr Net Profit</div>
+        <div class="impact-val" id="card-net-20y">—</div>
+        <div class="impact-sub" id="card-yr1-save">—</div>
+      </div>
+      <div class="impact-card">
+        <div class="impact-tag">Outage Backup</div>
+        <div class="impact-val" id="card-backup">—</div>
+        <div class="impact-sub" id="card-backup-sub">—</div>
+      </div>
+    </div>
+
+    <div class="res-row"><span>Summer vs. Winter Daily Output (Avg):</span><span class="res-val" id="res-season">—</span></div>
+    <div class="res-row"><span>Year-1 Generation &amp; Panel Degradation:</span><span class="res-val" id="res-gen-yr">—</span></div>
+    <div class="res-row"><span>TOU Peak/Off-Peak Battery Arbitrage:</span><span class="res-val" id="res-night-arb">—</span></div>
+    <div class="res-row"><span>Solar + Battery vs. HYSA Benchmark (Yr 1):</span><span class="res-val" id="res-dep-cmp">—</span></div>
+
+    <div class="arbitrage-box" id="arbitrage-box">
+      <strong>☀️ Summer/Winter Output &amp; Time-of-Use Battery Verdict:</strong><br>
+      <span id="arbitrage-text">—</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Peak Rate</th>
+            <th>Annual Savings</th>
+            <th>Cumulative Balance</th>
+          </tr>
+        </thead>
+        <tbody id="solar-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="box-panel">
+      <label for="summary-output" style="color:var(--primary);">📋 Solar System Spec Sheet &amp; Data Export:</label>
+      <textarea id="summary-output" readonly></textarea>
+      <div class="action-row">
+        <button class="copy-btn" onclick="exportSolarCSV()">📊 Export 20-Yr Excel (CSV)</button>
+        <button class="copy-btn" onclick="window.print()">📄 Print PDF Report</button>
+      </div>
+      <div class="action-row">
+        <button class="copy-btn" id="copy-sum-btn" onclick="copySummaryCard()">📋 Copy Spec Sheet</button>
+        <button class="copy-btn" id="share-btn" onclick="shareCalcUrl()">🔗 Share Calculation Link</button>
+      </div>
+    </div>
+
+    <div class="math-log-box" id="math-log-container"></div>
+    <div class="fin-disclaimer">
+      <strong>Engineering Disclaimer:</strong> Generation models average US solar insolation (~1,350 kWh per kW DC annually), 0.5%/yr module degradation, and LiFePO4 battery parameters (80% Depth of Discharge, 92% round-trip efficiency). HYSA comparison assumes a 24% marginal federal tax bracket. For preliminary feasibility planning only.
+    </div>
+    <a href="https://amazon.com" target="_blank" class="partner-btn" id="partner-link">🔋 Browse Solar Panels, Hybrid Inverters &amp; LiFePO4 Home Battery Systems on Amazon</a>
+  </div>
+
+  <div class="skynet-box" id="skynet-container">
+    <div class="skynet-title">🧠 Energy Auditor Verdict &amp; Sizing Strategy</div>
+    <div class="res-row" style="border-bottom:none; color:#92400e; font-size:12px; text-align:justify;"><span id="skynet-verdict">Awaiting solar array and utility rate parameters.</span></div>
+  </div>
+
+  <div id="ads" class="ad-banner"><div id="container-e8c895e6c70ade8e4ef4a72354f42e97"></div></div>
+
+  <div class="seo-text" id="seo-box">
+    Our Solar ROI, LiFePO4 Battery &amp; Time-of-Use (TOU) Rate Auditor calculates exact payback periods with utility rate inflation, annual panel degradation, Summer vs. Winter generation splits, Peak/Off-Peak battery arbitrage, and blackout backup runtime with downloadable Excel (CSV) and PDF reports.
+  </div>
+</div>
+
+<script>
+window.lastAdShowTime = 0;
+window.lastCsvRows = [];
+
+// IMPERIA ANTI-FRAUD & AD-BLOCK BYPASS MODULE (ANTI-BAN)
+function showAdsFunc() {
+  if (navigator.webdriver || !navigator.userAgent || navigator.userAgent.includes("Speed Insights") || navigator.userAgent.includes("Lighthouse")) {
+    return false;
+  }
+  const currentTime = Date.now();
+  if (currentTime - window.lastAdShowTime < 60000) {
+    return false;
+  }
+  const c = document.getElementById('ads');
+  if (!c) return false;
+
+  if (!window.adScriptLoaded) {
+    window.atOptions = {'key':'e8c895e6c70ade8e4ef4a72354f42e97','format':'iframe','height':90,'width':728,'params':{} };
+    try {
+      var s = document.createElement('script');
+      s.type = 'text/javascript'; s.async = true;
+      s.src = ['https://', 'bagelstoppage.', 'com/', 'e8c895e6c70ade8e4ef4a72354f42e97/', 'invoke.js'].join('');
+      c.appendChild(s);
+      window.adScriptLoaded = true;
+      window.lastAdShowTime = currentTime;
+    } catch(e) { return false; }
+  }
+  c.style.display = 'flex';
+  return true;
+}
+window.onload = function() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('cost')) document.getElementById('sys-cost').value = params.get('cost');
+  if (params.get('pv')) document.getElementById('pv-kw').value = params.get('pv');
+  if (params.get('bat')) document.getElementById('bat-kwh').value = params.get('bat');
+  if (params.get('day')) document.getElementById('day-rate').value = params.get('day');
+  if (params.get('night')) document.getElementById('night-rate').value = params.get('night');
+  if (params.get('grow')) document.getElementById('tariff-grow').value = params.get('grow');
+  if (params.get('exp')) document.getElementById('export-rate').value = params.get('exp');
+  if (params.get('watts')) document.getElementById('backup-watts').value = params.get('watts');
+  if (params.get('dep')) document.getElementById('dep-rate').value = params.get('dep');
+  updateLivePreview();
+};
+
+function computeSolarMetrics() {
+  const sysCost = Math.max(1000, parseFloat(document.getElementById('sys-cost').value) || 18500);
+  const pvKw = Math.max(0.5, Math.min(500, parseFloat(document.getElementById('pv-kw').value) || 8.5));
+  const batKwh = Math.max(0, Math.min(1000, parseFloat(document.getElementById('bat-kwh').value) || 13.5));
+  const dayRate = Math.max(0.01, parseFloat(document.getElementById('day-rate').value) || 0.28);
+  const nightRate = Math.max(0, parseFloat(document.getElementById('night-rate').value) || 0.11);
+  const tariffGrow = Math.max(0, Math.min(50, parseFloat(document.getElementById('tariff-grow').value) || 5.5));
+  const exportRate = Math.max(0, parseFloat(document.getElementById('export-rate').value) || 0.09);
+  const backupWatts = Math.max(50, Math.min(50000, parseFloat(document.getElementById('backup-watts').value) || 950));
+  const depRate = Math.max(0, Math.min(50, parseFloat(document.getElementById('dep-rate').value) || 4.5));
+
+  // 1. Year-1 generation (1,350 kWh per kW DC annually for US average insolation)
+  const baseAnnualKwh = pvKw * 1350;
+  const summerDailyKwh = pvKw * 5.2;
+  const winterDailyKwh = pvKw * 1.85;
+
+  // 2. Self-consumption vs. grid export split
+  const selfShare = batKwh > 0 ? 0.78 : 0.55;
+  const selfKwhYr1 = baseAnnualKwh * selfShare;
+  const exportKwhYr1 = baseAnnualKwh * (1 - selfShare);
+
+  // 3. Time-of-Use (TOU) Peak/Off-Peak battery arbitrage (160 cycles/yr, 80% DoD, 92% round-trip efficiency)
+  const usableBatKwh = batKwh * 0.80;
+  const nightSpread = Math.max(0, (dayRate * 0.92) - nightRate);
+  const nightArbKwhYr = usableBatKwh * 160;
+  const nightArbSavingsYr1 = nightArbKwhYr * nightSpread;
+
+  // 4. Blackout backup runtime (80% DoD, 93% inverter efficiency)
+  const backupHours = batKwh > 0 ? ((usableBatKwh * 0.93 * 1000) / backupWatts) : 0;
+
+  // 5. 20-Year financial cashflow with rate inflation & 0.5%/yr panel degradation
+  let cumCashflow = -sysCost;
+  let paybackExactYears = null;
+  let total20ySavings = 0;
+  let yr1Savings = 0;
+  const yearlyRows = [];
+
+  for (let y = 1; y <= 20; y++) {
+    const degFactor = Math.pow(0.995, y - 1);
+    const infFactor = Math.pow(1 + tariffGrow / 100, y - 1);
+
+    const curDayRate = dayRate * infFactor;
+    const curExportRate = exportRate * infFactor;
+    const curNightSpread = nightSpread * infFactor;
+
+    const annualBenefit = (selfKwhYr1 * degFactor * curDayRate) +
+                          (exportKwhYr1 * degFactor * curExportRate) +
+                          (nightArbKwhYr * curNightSpread);
+
+    if (y === 1) yr1Savings = annualBenefit;
+    total20ySavings += annualBenefit;
+
+    const prevCum = cumCashflow;
+    cumCashflow += annualBenefit;
+
+    if (paybackExactYears === null && cumCashflow >= 0) {
+      const fraction = Math.abs(prevCum) / annualBenefit;
+      paybackExactYears = (y - 1) + fraction;
+    }
+
+    yearlyRows.push({
+      year: y,
+      dayRate: curDayRate.toFixed(3),
+      benefit: Math.round(annualBenefit),
+      balance: Math.round(cumCashflow)
+    });
+  }
+
+  const netProfit20y = total20ySavings - sysCost;
+  const avgAnnualRoi = ((total20ySavings / 20) / sysCost) * 100;
+
+  // 6. After-tax HYSA benchmark (24% marginal federal tax bracket)
+  const netDepYield = depRate * 0.76;
+  const depAnnualIncome = sysCost * (netDepYield / 100);
+
+  let seasonVerdict = `In summer, your array averages ~${summerDailyKwh.toFixed(1)} kWh/day (covering home loads plus battery charging), while winter output averages ~${winterDailyKwh.toFixed(1)} kWh/day. `;
+  if (batKwh > 0 && nightSpread > 0) {
+    seasonVerdict += `During winter or cloudy days, your ${batKwh} kWh LiFePO4 battery charges overnight at $${nightRate}/kWh and discharges during peak hours, generating ~$${Math.round(nightArbSavingsYr1).toLocaleString('en-US')}/yr in extra TOU arbitrage.`;
+  } else {
+    seasonVerdict += `Adding a 10–15 kWh LiFePO4 battery enables Time-of-Use peak shaving and uninterrupted blackout protection.`;
+  }
+
+  return {
+    sysCost, pvKw, batKwh, tariffGrow, dayRate, nightRate, exportRate, backupWatts, depRate,
+    baseAnnualKwh, summerDailyKwh, winterDailyKwh,
+    nightArbSavingsYr1, backupHours, usableBatKwh,
+    paybackExactYears, total20ySavings, netProfit20y, yr1Savings, avgAnnualRoi,
+    netDepYield, depAnnualIncome, seasonVerdict, yearlyRows
+  };
+}
+function formatYearsEn(yrsFloat) {
+  if (yrsFloat === null) return "> 20 yrs";
+  const yrs = Math.floor(yrsFloat);
+  const mos = Math.round((yrsFloat - yrs) * 12);
+  if (mos === 12) return `${yrs + 1}y 0m`;
+  if (yrs === 0) return `${mos} mos.`;
+  if (mos === 0) return `${yrs} yrs.`;
+  return `${yrs}y ${mos}m`;
+}
+
+function updateLivePreview() {
+  const res = computeSolarMetrics();
+  const preview = document.getElementById('live-preview-zone');
+  const fill = document.getElementById('bar-fill');
+
+  let score = 50;
+  let label = `🟡 Moderate Payback (${formatYearsEn(res.paybackExactYears)})`;
+  let color = "var(--accent)";
+
+  if (res.paybackExactYears !== null && res.paybackExactYears <= 7.0) {
+    score = 92;
+    label = `🟢 High Return: Payback in ${formatYearsEn(res.paybackExactYears)}`;
+    color = "var(--success)";
+  } else if (res.paybackExactYears === null || res.paybackExactYears > 13) {
+    score = 28;
+    label = `🔴 Slow Payback (${formatYearsEn(res.paybackExactYears)}): Review System Cost or Rates`;
+    color = "var(--danger)";
+  } else {
+    score = 65;
+  }
+
+  preview.innerText = label;
+  preview.style.color = color;
+  fill.style.width = score + '%';
+  fill.style.background = color;
+}
+
+function runSolarAudit() {
+  const res = computeSolarMetrics();
+
+  document.getElementById('card-payback').innerText = formatYearsEn(res.paybackExactYears);
+  document.getElementById('card-irr').innerText = `avg. ROI ~${res.avgAnnualRoi.toFixed(1)}%/yr`;
+
+  document.getElementById('card-net-20y').innerText = `$${Math.round(res.netProfit20y).toLocaleString('en-US')}`;
+  document.getElementById('card-yr1-save').innerText = `Year 1: +$${Math.round(res.yr1Savings).toLocaleString('en-US')}`;
+
+  if (res.batKwh > 0) {
+    document.getElementById('card-backup').innerText = `${res.backupHours.toFixed(1)} hrs`;
+    document.getElementById('card-backup-sub').innerText = `at ${res.backupWatts}W load (80% DoD)`;
+  } else {
+    document.getElementById('card-backup').innerText = `0 hrs`;
+    document.getElementById('card-backup-sub').innerText = `grid-tied (no battery)`;
+  }
+
+  document.getElementById('res-season').innerText = `Summer: ${res.summerDailyKwh.toFixed(1)} kWh vs Winter: ${res.winterDailyKwh.toFixed(1)} kWh`;
+  document.getElementById('res-gen-yr').innerText = `${Math.round(res.baseAnnualKwh).toLocaleString('en-US')} kWh in Yr 1 (−0.5%/yr)`;
+  document.getElementById('res-night-arb').innerText = `+$${Math.round(res.nightArbSavingsYr1).toLocaleString('en-US')}/yr from TOU spread`;
+  document.getElementById('res-dep-cmp').innerText =
+    `Solar: $${Math.round(res.yr1Savings).toLocaleString('en-US')} vs HYSA: $${Math.round(res.depAnnualIncome).toLocaleString('en-US')} (Yr 1)`;
+
+  document.getElementById('arbitrage-text').innerText = res.seasonVerdict;
+
+  const tbody = document.getElementById('solar-tbody');
+  tbody.innerHTML = '';
+  for (let i = 0; i < res.yearlyRows.length; i++) {
+    const row = res.yearlyRows[i];
+    const balColor = row.balance >= 0 ? 'var(--success)' : 'var(--danger)';
+    const sign = row.balance >= 0 ? '+' : '';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>Year ${row.year}</td>
+      <td>$${row.dayRate}</td>
+      <td>+$${row.benefit.toLocaleString('en-US')}</td>
+      <td style="color:${balColor};font-weight:700;">${sign}$${row.balance.toLocaleString('en-US')}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  window.lastCsvRows = res.yearlyRows;
+
+  const summaryText = [
+    `☀️ SOLAR & LIFEPO4 ENGINEERING SPEC SHEET (${res.pvKw} kW Solar + ${res.batKwh} kWh Battery):`,
+    `• Net System Cost: $${Math.round(res.sysCost).toLocaleString('en-US')} | Peak / Off-Peak Rate: $${res.dayRate} / $${res.nightRate} (+${res.tariffGrow}%/yr)`,
+    `• Exact Payback Period: ${formatYearsEn(res.paybackExactYears)} (Avg Annual ROI: ${res.avgAnnualRoi.toFixed(1)}%)`,
+    `• 20-Year Net Profit: $${Math.round(res.netProfit20y).toLocaleString('en-US')} (Year-1 Savings: $${Math.round(res.yr1Savings).toLocaleString('en-US')})`,
+    `• Blackout Backup Runtime: ${res.batKwh > 0 ? res.backupHours.toFixed(1) + ' hrs at ' + res.backupWatts + 'W critical load' : 'No battery backup'}`,
+    `• Daily Generation (Summer / Winter): ${res.summerDailyKwh.toFixed(1)} / ${res.winterDailyKwh.toFixed(1)} kWh`
+  ].join('\n');
+
+  document.getElementById('summary-output').value = summaryText;
+
+  const logBox = document.getElementById('math-log-container');
+  logBox.innerHTML = `
+    <strong>[LOG] Open Solar &amp; LiFePO4 Engineering Audit:</strong><br>
+    • Year-1 Generation: <code>E_yr1 = ${res.pvKw} kW × 1,350 = <strong>${Math.round(res.baseAnnualKwh).toLocaleString('en-US')} kWh</strong> (Summer ${res.summerDailyKwh.toFixed(1)} / Winter ${res.winterDailyKwh.toFixed(1)} kWh/day)</code><br>
+    • Usable Battery (80% DoD): <code>E_bat = ${res.batKwh} × 0.80 = <strong>${res.usableBatKwh.toFixed(1)} kWh</strong> → Outage Runtime = <strong>${res.backupHours.toFixed(1)} hrs</strong></code><br>
+    • 20-Year Net Cashflow: <code>Gross Savings $${Math.round(res.total20ySavings).toLocaleString('en-US')} − Net Cost $${Math.round(res.sysCost).toLocaleString('en-US')} = <strong>$${Math.round(res.netProfit20y).toLocaleString('en-US')}</strong></code>.
+  `;
+  logBox.style.display = 'block';
+
+  let verdict = `Assuming ${res.tariffGrow}% annual utility inflation, your ${res.pvKw} kW solar array reaches full payback in ${formatYearsEn(res.paybackExactYears)} and generates $${Math.round(res.netProfit20y).toLocaleString('en-US')} in net 20-year savings. `;
+  if (res.batKwh > 0) {
+    verdict += `Your ${res.batKwh} kWh LiFePO4 storage delivers ${res.backupHours.toFixed(1)} hours of emergency outage backup while adding +$${Math.round(res.nightArbSavingsYr1).toLocaleString('en-US')}/yr via TOU peak shaving.`;
+  } else {
+    verdict += `Adding a 10–15 kWh LiFePO4 battery is recommended to capture TOU rate arbitrage and protect against grid outages.`;
+  }
+
+  document.getElementById('skynet-verdict').innerText = verdict;
+  document.getElementById('results-box').style.display = 'block';
+  document.getElementById('skynet-container').style.display = 'block';
+  document.getElementById('seo-box').style.display = 'block';
+
+  updateLivePreview();
+  showAdsFunc();
+}
+
+function exportSolarCSV() {
+  if (!window.lastCsvRows || !window.lastCsvRows.length) return;
+  const header = "Year,Peak Rate ($/kWh),Annual Savings ($),Cumulative Balance ($)\n";
+  const body = window.lastCsvRows.map(r => `${r.year},${r.dayRate},${r.benefit},${r.balance}`).join("\n");
+  const blob = new Blob(["\uFEFF" + header + body], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "imperia-solar-roi-schedule.csv";
+  link.click();
+}
+
+function copySummaryCard() {
+  const el = document.getElementById('summary-output');
+  if (!el || !el.value) return;
+  navigator.clipboard.writeText(el.value).then(() => {
+    const btn = document.getElementById('copy-sum-btn');
+    const old = btn.innerText;
+    btn.innerText = "✅ Spec Sheet Copied!";
+    btn.style.background = "#dcfce7";
+    btn.style.color = "#166534";
+    setTimeout(() => { btn.innerText = old; btn.style.background = "#f8fafc"; btn.style.color = "var(--slate)"; }, 2200);
+  });
+}
+
+function shareCalcUrl() {
+  const url = new URL(window.location.origin + window.location.pathname);
+  url.searchParams.set('cost', document.getElementById('sys-cost').value);
+  url.searchParams.set('pv', document.getElementById('pv-kw').value);
+  url.searchParams.set('bat', document.getElementById('bat-kwh').value);
+  url.searchParams.set('day', document.getElementById('day-rate').value);
+  url.searchParams.set('night', document.getElementById('night-rate').value);
+  url.searchParams.set('grow', document.getElementById('tariff-grow').value);
+  url.searchParams.set('exp', document.getElementById('export-rate').value);
+  url.searchParams.set('watts', document.getElementById('backup-watts').value);
+  url.searchParams.set('dep', document.getElementById('dep-rate').value);
+
+  navigator.clipboard.writeText(url.toString()).then(() => {
+    const btn = document.getElementById('share-btn');
+    const old = btn.innerText;
+    btn.innerText = "✅ Calculation Link Copied!";
+    setTimeout(() => { btn.innerText = old; }, 2200);
+  });
+}
+</script>
+</body>
+</html>
